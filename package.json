@@ -1,0 +1,42 @@
+{
+  "name": "ai-commander",
+  "version": "0.1.0",
+  "description": "多智能体统一调度桌面程序",
+  "main": "src/main.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "electron .",
+    "dist": "electron-builder --win nsis zip"
+  },
+  "keywords": [],
+  "author": "Longshu",
+  "license": "MIT",
+  "build": {
+    "appId": "com.longshu.ai-commander",
+    "productName": "智能体指挥部",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "智能体指挥部"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

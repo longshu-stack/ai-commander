@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>智能体指挥部</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  body { display: flex; height: 100vh; background: #f4f5f7; color: #1f2329; }
+  #sidebar { width: 300px; background: #fff; border-right: 1px solid #e5e6eb; display: flex; flex-direction: column; overflow-y: auto; }
+  #sidebar h1 { font-size: 18px; padding: 16px; border-bottom: 1px solid #e5e6eb; }
+  .section { padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
+  .section h2 { font-size: 13px; color: #86909c; margin-bottom: 10px; }
+  .agent { border: 1px solid #e5e6eb; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .agent .name { font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; }
+  .agent .desc { font-size: 12px; color: #86909c; margin: 4px 0 8px; }
+  .bar { height: 6px; background: #eef0f3; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #00b578; }
+  .bar i.low { background: #ff8f1f; } .bar i.empty { background: #f53f3f; }
+  .quota { font-size: 12px; color: #4e5969; margin-top: 6px; display: flex; justify-content: space-between; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #c9cdd4; display: inline-block; }
+  .dot.on { background: #00b578; }
+  button { cursor: pointer; border: 1px solid #d9dce1; background: #fff; border-radius: 8px; padding: 7px 12px; font-size: 13px; }
+  button:hover { background: #f2f3f5; }
+  button.primary { background: #165dff; color: #fff; border-color: #165dff; }
+  .claim { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; font-size: 13px; }
+  .claim .done { color: #00b578; font-size: 12px; }
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #toolbar { background: #fff; border-bottom: 1px solid #e5e6eb; padding: 10px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select, input[type=text], input[type=password], input[type=number] { border: 1px solid #d9dce1; border-radius: 8px; padding: 7px 10px; font-size: 13px; background: #fff; }
+  #chat { flex: 1; overflow-y: auto; padding: 20px; }
+  .msg { max-width: 820px; margin: 0 auto 16px; display: flex; }
+  .msg.user { justify-content: flex-end; }
+  .bubble { padding: 12px 16px; border-radius: 14px; line-height: 1.65; font-size: 14px; white-space: pre-wrap; word-break: break-word; max-width: 88%; }
+  .user .bubble { background: #165dff; color: #fff; border-bottom-right-radius: 4px; }
+  .ai .bubble { background: #fff; border: 1px solid #e5e6eb; border-bottom-left-radius: 4px; }
+  .sys .bubble { background: #fff7e8; border: 1px solid #ffe4ba; color: #7a4a00; font-size: 13px; }
+  .meta { font-size: 12px; color: #86909c; margin-bottom: 6px; }
+  #composer { background: #fff; border-top: 1px solid #e5e6eb; padding: 14px 16px; }
+  #composer .row { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; }
+  #input { flex: 1; border: 1px solid #d9dce1; border-radius: 12px; padding: 12px; font-size: 14px; resize: none; height: 52px; font-family: inherit; }
+  .hint { max-width: 820px; margin: 8px auto 0; font-size: 12px; color: #86909c; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; }
+  #modal .card { background: #fff; border-radius: 14px; width: 680px; max-height: 88vh; overflow-y: auto; padding: 22px; }
+  #modal h2 { font-size: 16px; margin-bottom: 6px; }
+  #modal p { font-size: 12px; color: #86909c; margin-bottom: 14px; line-height: 1.6; }
+  .field { margin-bottom: 14px; border: 1px solid #eef0f3; border-radius: 10px; padding: 12px; }
+  .field label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 8px; }
+  .field .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field input { width: 100%; }
+  .field small { color: #86909c; font-size: 11px; display: block; margin-top: 6px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <h1>🎖️ 智能体指挥部</h1>
+  <div class="section"><h2>麾下智能体 · 免费额度台账</h2><div id="agents"></div>
+    <button id="btnSettings" class="primary" style="width:100%">⚙️ 配置账号密钥</button>
+  </div>
+  <div class="section"><h2>共享 Skill 库（所有智能体共用）</h2><div id="skills"></div>
+    <button id="btnAddSkill" class="primary" style="width:100%">＋ 添加 Skill</button>
+    <div style="font-size:11px;color:#86909c;margin-top:8px;line-height:1.5">启用的 Skill 会在每次派活时一起发给执行的智能体，等于全员学会。内容越精炼越省 Token。</div>
+  </div>
+  <div class="section"><h2>每日免费积分（点开领取）</h2><div id="claims"></div>
+    <button id="btnClaimAll" style="width:100%">一键打开全部领取页</button>
+    <div style="font-size:11px;color:#86909c;margin-top:8px;line-height:1.5">积分需在各平台页面里手动领取，程序不代领，避免触发平台风控封号。</div>
+  </div>
+  <div class="section"><h2>会话</h2>
+    <button id="btnNew" style="width:100%;margin-bottom:8px">＋ 新会话</button>
+    <button id="btnExport" style="width:100%">导出会话记录</button>
+  </div>
+</div>
+
+<div id="main">
+  <div id="toolbar">
+    <label style="font-size:13px">调度模式</label>
+    <select id="mode">
+      <option value="auto">🤖 老大自动分工（优先免费额度）</option>
+      <option value="compare">⚖️ 多智能体同时回答对比</option>
+      <option value="deepseek">只派 DeepSeek（代码/推理）</option>
+      <option value="doubao">只派 豆包（脚本/文案）</option>
+      <option value="qwen">只派 千问（资料/办公）</option>
+      <option value="zhipu">只派 智谱（免费优先/通用）</option>
+    </select>
+    <label style="font-size:13px">助手角色</label>
+    <select id="role">
+      <option value="">通用助手</option>
+      <option value="你是短视频编剧，擅长抖音脚本：3秒钩子、无厘头搞笑、走心收尾，台词口语化。">抖音编剧</option>
+      <option value="你是资深程序员，回答给出可直接运行的代码，并说明改了什么、怎么验证。">程序员</option>
+      <option value="你是本地生活运营顾问，擅长团购、探店、同城获客，给可落地的步骤和话术。">本地生活运营</option>
+      <option value="你是生意参谋，帮我算账、比方案、看风险，结论先行，数字说清。">生意参谋</option>
+    </select>
+  </div>
+  <div id="chat"></div>
+  <div id="composer">
+    <div class="row">
+      <textarea id="input" placeholder="龙叔，你下命令，我来派活。回车发送，Shift+回车换行"></textarea>
+      <button id="btnSend" class="primary" style="padding:0 22px">发送</button>
+    </div>
+    <div class="hint">自动分工规则：代码/程序→DeepSeek，脚本/文案/抖音→豆包，资料/总结/办公→千问，其余优先用免费额度最多的。额度用完会自动切换并报告。</div>
+  </div>
+</div>
+
+<div id="modal"><div class="card">
+  <h2>配置账号密钥</h2>
+  <p>在各平台注册、实名、开通 API 后，把密钥填进来。密钥只加密保存在你这台电脑上，不上传任何地方。免费额度按平台送的量填（单位：Token），程序会按每次实际消耗扣减；填 0 表示不限制台账。</p>
+  <div id="fields"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button id="btnCancel">取消</button>
+    <button id="btnSave" class="primary">保存</button>
+  </div>
+</div></div>
+
+<div id="skillModal" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;width:620px;max-height:88vh;overflow-y:auto;padding:22px">
+    <h2 style="font-size:16px;margin-bottom:6px">添加 Skill</h2>
+    <p style="font-size:12px;color:#86909c;margin-bottom:14px;line-height:1.6">把工作手册粘贴进来：规则、流程、话术、格式要求都可以。保存后勾选启用，所有智能体派活时都会带着它。</p>
+    <input type="text" id="skillName" placeholder="Skill 名称，如：足疗店抖音脚本规范" style="width:100%;margin-bottom:10px">
+    <textarea id="skillContent" placeholder="Skill 内容，如：&#10;1. 开头3秒必须有钩子台词&#10;2. 中段无厘头搞笑，不低俗&#10;3. 结尾走心，轻轻带门店，不硬广" style="width:100%;height:220px;border:1px solid #d9dce1;border-radius:10px;padding:12px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button id="btnSkillCancel">取消</button>
+      <button id="btnSkillSave" class="primary">保存并启用</button>
+    </div>
+  </div>
+</div>
+<script>
+const PROVIDERS = [
+  { id:'deepseek', name:'DeepSeek', desc:'代码、推理、改程序', url:'https://api.deepseek.com/chat/completions', model:'deepseek-chat', free:0, signup:'https://platform.deepseek.com', note:'注册后在 API Keys 里创建密钥。网页版免费，API 按量计费。' },
+  { id:'doubao', name:'豆包（火山引擎）', desc:'脚本、文案、抖音内容', url:'https://ark.cn-beijing.volces.com/api/v3/chat/completions', model:'', free:500000, signup:'https://console.volcengine.com/ark', note:'开通火山方舟，创建 API Key；模型名填推理接入点 ID 或模型名，如 doubao-seed-1-6-251015，以控制台显示为准。新用户各模型约 50 万免费 Token。' },
+  { id:'qwen', name:'千问（阿里云百炼）', desc:'查资料、总结、办公', url:'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', model:'qwen-plus', free:1000000, signup:'https://bailian.console.aliyun.com', note:'开通百炼后创建 API Key。新用户每个模型约 100 万免费 Token（90 天）。' },
+  { id:'zhipu', name:'智谱 GLM', desc:'通用问答，免费模型优先', url:'https://open.bigmodel.cn/api/paas/v4/chat/completions', model:'glm-4.7-flash', free:20000000, signup:'https://open.bigmodel.cn', note:'注册实名后创建 API Key。新用户送约 2000 万 Token，Flash 模型本身免费。' },
+];
+const CLAIMS = [
+  { id:'jimeng', name:'即梦（每日积分）', url:'https://jimeng.jianying.com' },
+  { id:'keling', name:'可灵 AI（每日灵感值）', url:'https://klingai.com' },
+  { id:'libtv', name:'LibTV（登录积分）', url:'https://www.liblib.tv' },
+  { id:'happywan', name:'HappyWan 官网（每日积分）', url:'https://www.happywan.cn' },
+];
+
+let state = { keys:{}, models:{}, quota:{}, used:{}, claims:{}, history:[], skills:[] };
+const $ = id => document.getElementById(id);
+const today = () => new Date().toISOString().slice(0,10);
+const fmt = n => n >= 10000 ? (n/10000).toFixed(1).replace(/\.0$/,'') + '万' : String(Math.round(n));
+
+async function persist() { await window.api.save(state); }
+function remaining(p) {
+  const q = state.quota[p.id] ?? p.free;
+  if (!q) return Infinity;
+  return Math.max(0, q - (state.used[p.id] || 0));
+}
+function ready(p) { return !!(state.keys[p.id] && (state.models[p.id] || p.model)); }
+
+function renderAgents() {
+  $('agents').innerHTML = PROVIDERS.map(p => {
+    const q = state.quota[p.id] ?? p.free, rem = remaining(p);
+    const pct = q ? Math.min(100, rem / q * 100) : 100;
+    const cls = rem === 0 ? 'empty' : pct < 20 ? 'low' : '';
+    return `<div class="agent">
+      <div class="name"><span><span class="dot ${ready(p)?'on':''}"></span> ${p.name}</span><span style="font-size:11px;color:#86909c">${ready(p)?'已就绪':'未配置'}</span></div>
+      <div class="desc">${p.desc} · 模型 ${state.models[p.id] || p.model || '待填'}</div>
+      <div class="bar"><i class="${cls}" style="width:${pct}%"></i></div>
+      <div class="quota"><span>免费剩余 ${q ? fmt(rem) : '不限'}</span><span>已用 ${fmt(state.used[p.id]||0)}</span></div>
+    </div>`;
+  }).join('');
+}
+function renderSkills() {
+  const box = $('skills');
+  if (!state.skills.length) { box.innerHTML = '<div style="font-size:12px;color:#86909c;margin-bottom:8px">还没有 Skill，点下面添加第一份工作手册。</div>'; return; }
+  box.innerHTML = state.skills.map((sk,i) => `
+    <div class="claim"><label style="display:flex;gap:6px;align-items:center;cursor:pointer">
+      <input type="checkbox" data-skill="${i}" ${sk.enabled?'checked':''}> ${sk.name}
+      <span style="color:#86909c;font-size:11px">${sk.content.length}字</span></label>
+      <button data-delskill="${i}">删除</button></div>`).join('');
+  box.querySelectorAll('[data-skill]').forEach(c => c.onchange = async () => { state.skills[+c.dataset.skill].enabled = c.checked; await persist(); });
+  box.querySelectorAll('[data-delskill]').forEach(b => b.onclick = async () => { state.skills.splice(+b.dataset.delskill,1); renderSkills(); await persist(); });
+}
+function enabledSkillText() {
+  const on = state.skills.filter(s => s.enabled);
+  if (!on.length) return '';
+  return '\n\n【共享 Skill 工作手册，必须遵守】\n' + on.map(s => `《${s.name}》\n${s.content}`).join('\n\n');
+}
+function renderClaims() {
+  $('claims').innerHTML = CLAIMS.map(c => {
+    const done = state.claims[c.id] === today();
+    return `<div class="claim"><span>${c.name}</span>${done ? '<span class="done">今日已打开 ✓</span>' : `<button data-claim="${c.id}">去领取</button>`}</div>`;
+  }).join('');
+  document.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => openClaim(b.dataset.claim));
+}
+async function openClaim(id) {
+  const c = CLAIMS.find(x => x.id === id);
+  state.claims[id] = today(); renderClaims(); await persist();
+  window.api.openUrl(c.url);
+}
+function addMsg(kind, text, meta) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + kind;
+  div.innerHTML = `<div class="bubble">${meta ? `<div class="meta">${meta}</div>` : ''}<span></span></div>`;
+  div.querySelector('span').textContent = text;
+  $('chat').appendChild(div);
+  $('chat').scrollTop = $('chat').scrollHeight;
+  return div;
+}
+function route(text) {
+  const t = text.toLowerCase();
+  const rules = [
+    ['deepseek', /代码|程序|bug|报错|函数|脚本错误|小程序|api|python|javascript|java|sql|调试/],
+    ['doubao', /抖音|脚本|文案|探店|团购|视频|标题|口播|朋友圈|广告语/],
+    ['qwen', /总结|资料|文档|报告|ppt|表格|翻译|整理|分析这份|办公/],
+  ];
+  let order = [];
+  for (const [id, re] of rules) if (re.test(t)) order.push(id);
+  // 其余按免费剩余从多到少排，优先白嫖
+  const rest = PROVIDERS.map(p => p.id).filter(id => !order.includes(id))
+    .sort((a,b) => remaining(PROVIDERS.find(p=>p.id===b)) - remaining(PROVIDERS.find(p=>p.id===a)));
+  return [...order, ...rest];
+}
+async function callProvider(p, messages) {
+  return window.api.call({ baseUrl: p.url, apiKey: state.keys[p.id], model: state.models[p.id] || p.model, messages });
+}
+function isQuotaError(r) {
+  return [401,402,403,429].includes(r.status) || /quota|balance|insufficient|额度|余额|欠费|限流/i.test(r.error || '');
+}
+async function dispatch(text) {
+  const role = $('role').value;
+  const sys = (role || '你是智能体指挥部麾下的一员，听从调度，认真完成任务。') + enabledSkillText();
+  const messages = [
+    { role:'system', content: sys },
+    ...state.history.slice(-12),
+    { role:'user', content: text }
+  ];
+  const mode = $('mode').value;
+  if (mode === 'compare') {
+    const targets = PROVIDERS.filter(ready);
+    if (!targets.length) return addMsg('sys', '报告龙叔：还没有配置任何智能体的密钥，点左边「配置账号密钥」先填一个。');
+    addMsg('sys', `⚖️ 已同时派给 ${targets.map(p=>p.name).join('、')}，等他们各自汇报。`);
+    for (const p of targets) {
+      const r = await callProvider(p, messages);
+      if (r.ok) { state.used[p.id] = (state.used[p.id]||0) + r.usage.total; addMsg('ai', r.content, `${p.name} · 消耗 ${r.usage.total} Token · ${(r.ms/1000).toFixed(1)}秒`); }
+      else addMsg('sys', `⚠️ ${p.name} 汇报失败：${r.error}`);
+    }
+    renderAgents(); await persist(); return;
+  }
+  const order = mode === 'auto' ? route(text) : [mode, ...route(text).filter(id => id !== mode)];
+  let tried = [];
+  for (const id of order) {
+    const p = PROVIDERS.find(x => x.id === id);
+    if (!ready(p)) { tried.push(`${p.name}未配置`); continue; }
+    if (remaining(p) <= 0) { addMsg('sys', `📢 报告龙叔：${p.name} 的免费额度台账已用完，自动切换下一位。`); tried.push(`${p.name}额度用完`); continue; }
+    const r = await callProvider(p, messages);
+    if (r.ok) {
+      state.used[p.id] = (state.used[p.id]||0) + r.usage.total;
+      if (tried.length) addMsg('sys', `已切换到 ${p.name} 执行（${tried.join('；')}）。`);
+      addMsg('ai', r.content, `${p.name} 执行 · 消耗 ${r.usage.total} Token · 免费剩余 ${remaining(p)===Infinity?'不限':fmt(remaining(p))} · ${(r.ms/1000).toFixed(1)}秒`);
+      state.history.push({ role:'user', content:text }, { role:'assistant', content:r.content });
+      if (remaining(p) > 0 && remaining(p) < 50000) addMsg('sys', `📢 提醒龙叔：${p.name} 免费额度只剩约 ${fmt(remaining(p))} Token，快用完了。`);
+      renderAgents(); await persist(); return;
+    }
+    addMsg('sys', isQuotaError(r)
+      ? `📢 报告龙叔：${p.name} 返回额度/限流问题（${r.error}），自动切换下一位。`
+      : `⚠️ ${p.name} 执行失败（${r.error}），自动切换下一位。`);
+    tried.push(`${p.name}失败`);
+  }
+  addMsg('sys', '报告龙叔：麾下智能体全部无法执行。请检查密钥是否填对、免费额度是否用完，或到各平台控制台看余额。');
+}
+async function send() {
+  const text = $('input').value.trim();
+  if (!text) return;
+  $('input').value = '';
+  addMsg('user', text);
+  $('btnSend').disabled = true; $('btnSend').textContent = '派活中…';
+  try { await dispatch(text); } finally { $('btnSend').disabled = false; $('btnSend').textContent = '发送'; }
+}
+$('btnSend').onclick = send;
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+$('btnNew').onclick = async () => { state.history = []; $('chat').innerHTML = ''; await persist(); greet(); };
+$('btnExport').onclick = () => {
+  const md = state.history.map(m => `**${m.role === 'user' ? '龙叔' : '智能体'}**：${m.content}`).join('\n\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([md], { type:'text/markdown' }));
+  a.download = '指挥部会话记录.md'; a.click();
+};
+$('btnClaimAll').onclick = async () => { for (const c of CLAIMS) await openClaim(c.id); };
+
+// 设置弹窗
+function openSettings() {
+  $('fields').innerHTML = PROVIDERS.map(p => `
+    <div class="field"><label>${p.name}（${p.desc}）</label>
+      <div class="grid">
+        <input type="password" id="key-${p.id}" placeholder="API 密钥" value="${state.keys[p.id] || ''}">
+        <input type="text" id="model-${p.id}" placeholder="模型名" value="${state.models[p.id] || p.model}">
+        <input type="number" id="quota-${p.id}" placeholder="免费额度 Token" value="${state.quota[p.id] ?? p.free}">
+        <button data-signup="${p.signup}">打开注册/控制台</button>
+      </div><small>${p.note}</small>
+    </div>`).join('');
+  document.querySelectorAll('[data-signup]').forEach(b => b.onclick = () => window.api.openUrl(b.dataset.signup));
+  $('modal').style.display = 'flex';
+}
+$('btnSettings').onclick = openSettings;
+$('btnCancel').onclick = () => $('modal').style.display = 'none';
+$('btnSave').onclick = async () => {
+  for (const p of PROVIDERS) {
+    state.keys[p.id] = $('key-' + p.id).value.trim();
+    state.models[p.id] = $('model-' + p.id).value.trim();
+    state.quota[p.id] = Number($('quota-' + p.id).value) || 0;
+  }
+  await persist(); renderAgents();
+  $('modal').style.display = 'none';
+  addMsg('sys', '✅ 配置已保存到本机。已就绪：' + (PROVIDERS.filter(ready).map(p=>p.name).join('、') || '暂无，请至少填一家密钥'));
+};
+$('btnAddSkill').onclick = () => { $('skillName').value=''; $('skillContent').value=''; $('skillModal').style.display='flex'; };
+$('btnSkillCancel').onclick = () => $('skillModal').style.display='none';
+$('btnSkillSave').onclick = async () => {
+  const name = $('skillName').value.trim(), content = $('skillContent').value.trim();
+  if (!name || !content) { alert('名称和内容都要填'); return; }
+  state.skills.push({ name, content, enabled:true });
+  renderSkills(); await persist();
+  $('skillModal').style.display='none';
+  addMsg('sys', `✅ Skill《${name}》已加入共享库并启用，麾下所有智能体下次派活都会带着它。`);
+};
+function greet() {
+  const readyNames = PROVIDERS.filter(ready).map(p => p.name);
+  addMsg('ai', readyNames.length
+    ? `龙叔，指挥部就绪。麾下已就绪：${readyNames.join('、')}。你下命令，我按特长派活，优先用免费额度，用完自动切换并向你报告。`
+    : '龙叔，指挥部搭好了。先点左边「配置账号密钥」，把你在各平台注册拿到的 API 密钥填进来，至少填一家就能开工。填好后你只管下命令，我负责派活。', '🎖️ 老大（调度）');
+}
+(async () => {
+  const loaded = await window.api.load();
+  state = { ...state, ...loaded };
+  renderAgents(); renderSkills(); renderClaims(); greet();
+  const unclaimed = CLAIMS.filter(c => state.claims[c.id] !== today());
+  if (unclaimed.length) addMsg('sys', `📢 提醒龙叔：今天还有 ${unclaimed.map(c=>c.name).join('、')} 的免费积分没领，点左边「一键打开全部领取页」。`);
+})();
+</script>
+</body>
+</html>
